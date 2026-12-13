@@ -4,6 +4,7 @@
   cloudflared,
   symlinkJoin,
   makeBinaryWrapper,
+  stdenv,
   enableAzureDevOps ? false,
   azure-cli,
   azure-cli-extensions,
@@ -34,6 +35,7 @@
 }:
 
 let
+  inherit (t3code-unwrapped.meta) mainDarwinApp;
   runtimePackages =
     lib.optionals enableAzureDevOps [
       (azure-cli.withExtensions [ azure-cli-extensions.azure-devops ])
@@ -89,6 +91,14 @@ symlinkJoin {
     wrapProgram "$out/bin/t3" ${lib.escapeShellArgs wrapperArgs}
     wrapProgram "$out/bin/t3code-desktop" ${lib.escapeShellArgs wrapperArgs} \
       --set-default T3CODE_DESKTOP_LAUNCHER_PATH "$out/bin/t3code-desktop"
+  ''
+  + lib.optionalString stdenv.hostPlatform.isDarwin ''
+    # Give Finder launches the same wrapper environment as bin/t3code-desktop.
+    appBundle=${lib.escapeShellArg mainDarwinApp}
+    appExecutable="$out/Applications/$appBundle/Contents/MacOS/''${appBundle%.app}"
+    if [[ -L "$appExecutable" && "$(readlink "$appExecutable")" == "${t3code-unwrapped}/bin/t3code-desktop" ]]; then
+      ln -sfn "$out/bin/t3code-desktop" "$appExecutable"
+    fi
   '';
 
   passthru = {
@@ -107,7 +117,9 @@ symlinkJoin {
       license
       maintainers
       mainProgram
+      mainDarwinApp
       platforms
+      sourceProvenance
       ;
   };
 }
