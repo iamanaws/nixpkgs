@@ -314,7 +314,16 @@ stdenv.mkDerivation (
         qweered
       ];
       mainProgram = "t3code-desktop";
-      inherit (nodejs.meta) platforms;
+      mainDarwinApp = "${appName}.app";
+      platforms = [
+        "aarch64-darwin"
+        "aarch64-linux"
+        "x86_64-linux"
+      ];
+      sourceProvenance = with lib.sourceTypes; [
+        fromSource
+        binaryNativeCode
+      ];
     };
   }
 )
