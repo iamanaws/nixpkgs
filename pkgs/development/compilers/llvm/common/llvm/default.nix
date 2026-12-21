@@ -25,6 +25,8 @@
   buildLlvmPackages,
   updateAutotoolsGnuConfigScriptsHook,
   enableManpages ? false,
+  # The build still needs Python when the host cannot run the installed scripts.
+  enablePythonTools ? lib.meta.availableOn stdenv.hostPlatform python3,
   enableSharedLibraries ? !stdenv.hostPlatform.isStatic,
   enablePFM ?
     stdenv.hostPlatform.isLinux # PFM only supports Linux
@@ -126,8 +128,8 @@ stdenv.mkDerivation (
       "out"
       "lib"
       "dev"
-      "python"
-    ];
+    ]
+    ++ lib.optional enablePythonTools "python";
 
     hardeningDisable = [
       "trivialautovarinit"
@@ -272,8 +274,8 @@ stdenv.mkDerivation (
     buildInputs = [
       libxml2
       libffi
-      python3 # for opt-viewer scripts
     ]
+    ++ optional enablePythonTools python3 # for opt-viewer scripts
     ++ optional enablePFM libpfm; # exegesis
 
     propagatedBuildInputs = [
@@ -569,28 +571,38 @@ stdenv.mkDerivation (
       ]
       ++ devExtraCmakeFlags;
 
-    postInstall = ''
-      mkdir -p $python/share
-      mv $out/share/opt-viewer $python/share/opt-viewer
-      moveToOutput "bin/llvm-config*" "$dev"
-      substituteInPlace "$dev/lib/cmake/llvm/LLVMExports-${lib.toLower finalAttrs.finalPackage.cmakeBuildType}.cmake" \
-        --replace-fail "$out/bin/llvm-config" "$dev/bin/llvm-config"
-      substituteInPlace "$dev/lib/cmake/llvm/LLVMConfig.cmake" \
-        --replace-fail 'set(LLVM_BINARY_DIR "''${LLVM_INSTALL_PREFIX}")' 'set(LLVM_BINARY_DIR "'"$lib"'")'
-    ''
-    + optionalString (stdenv.hostPlatform.isDarwin && enableSharedLibraries) ''
-      ln -s $lib/lib/libLLVM.dylib $lib/lib/libLLVM-${release_version}.dylib
-    ''
-    + optionalString (stdenv.buildPlatform != stdenv.hostPlatform) (
-      if stdenv.buildPlatform.canExecute stdenv.hostPlatform then
-        ''
-          ln -s $dev/bin/llvm-config $dev/bin/llvm-config-native
-        ''
-      else
-        ''
-          cp NATIVE/bin/llvm-config $dev/bin/llvm-config-native
-        ''
-    );
+    postInstall =
+      (
+        if enablePythonTools then
+          ''
+            mkdir -p $python/share
+            mv $out/share/opt-viewer $python/share/opt-viewer
+          ''
+        else
+          ''
+            rm -r "$out/share/opt-viewer"
+          ''
+      )
+      + ''
+        moveToOutput "bin/llvm-config*" "$dev"
+        substituteInPlace "$dev/lib/cmake/llvm/LLVMExports-${lib.toLower finalAttrs.finalPackage.cmakeBuildType}.cmake" \
+          --replace-fail "$out/bin/llvm-config" "$dev/bin/llvm-config"
+        substituteInPlace "$dev/lib/cmake/llvm/LLVMConfig.cmake" \
+          --replace-fail 'set(LLVM_BINARY_DIR "''${LLVM_INSTALL_PREFIX}")' 'set(LLVM_BINARY_DIR "'"$lib"'")'
+      ''
+      + optionalString (stdenv.hostPlatform.isDarwin && enableSharedLibraries) ''
+        ln -s $lib/lib/libLLVM.dylib $lib/lib/libLLVM-${release_version}.dylib
+      ''
+      + optionalString (stdenv.buildPlatform != stdenv.hostPlatform) (
+        if stdenv.buildPlatform.canExecute stdenv.hostPlatform then
+          ''
+            ln -s $dev/bin/llvm-config $dev/bin/llvm-config-native
+          ''
+        else
+          ''
+            cp NATIVE/bin/llvm-config $dev/bin/llvm-config-native
+          ''
+      );
 
     doCheck =
       !isDarwinBootstrap
@@ -608,6 +620,7 @@ stdenv.mkDerivation (
       # For the update script:
       inherit monorepoSrc;
       tests.withoutOptionalFeatures = libllvm.override {
+        enablePythonTools = false;
         enablePFM = false;
         enablePolly = false;
         enableTerminfo = false;

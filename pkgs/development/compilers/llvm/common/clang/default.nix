@@ -15,6 +15,8 @@
   buildLlvmPackages,
   fixDarwinDylibNames,
   enableManpages ? false,
+  # The build still needs Python when the host cannot run the installed scripts.
+  enablePythonTools ? lib.meta.availableOn stdenv.hostPlatform python3,
   enableClangToolsExtra ? true,
   extraPatches ? [ ],
   devExtraCmakeFlags ? [ ],
@@ -99,8 +101,8 @@ stdenv.mkDerivation (
     buildInputs = [
       libxml2
       libllvm
-      python3
-    ];
+    ]
+    ++ lib.optional enablePythonTools python3;
 
     strictDeps = true;
 
@@ -146,8 +148,8 @@ stdenv.mkDerivation (
       "out"
       "lib"
       "dev"
-      "python"
-    ];
+    ]
+    ++ lib.optional enablePythonTools "python";
 
     separateDebugInfo = stdenv.buildPlatform.is64bit; # OOMs on 32 bit
 
@@ -162,6 +164,8 @@ stdenv.mkDerivation (
       # Move libclang to 'lib' output
       moveToOutput "lib/libclang.*" "$lib"
       moveToOutput "lib/libclang-cpp.*" "$lib"
+    ''
+    + lib.optionalString enablePythonTools ''
       mkdir -p $python/bin $python/share/clang/
     ''
     + ''
@@ -175,21 +179,35 @@ stdenv.mkDerivation (
         scan-view
         set-xcode-analyzer
       )
-      for pythonScript in "''${pythonScripts[@]}"; do
-        if [ -e $out/bin/$pythonScript ]; then
-          mv $out/bin/$pythonScript $python/bin
-        fi
-      done
-      mv $out/share/clang/*.py $python/share/clang
+    ''
+    + (
+      if enablePythonTools then
+        ''
+          for pythonScript in "''${pythonScripts[@]}"; do
+            if [ -e $out/bin/$pythonScript ]; then
+              mv $out/bin/$pythonScript $python/bin
+            fi
+          done
+          mv $out/share/clang/*.py $python/share/clang
+        ''
+      else
+        ''
+          (cd "$out/bin" && rm -f "''${pythonScripts[@]}")
+          rm "$out"/share/clang/*.py
+        ''
+    )
+    + ''
       # Delete the Perl implementation of scan-build. It doesn’t even work when libexec is in a separate output.
       rm -rf $out/bin/scan-build $lib/libexec
     ''
     + lib.optionalString (lib.versionOlder release_version "22") ''
       rm $out/bin/c-index-test
     ''
-    + ''
+    + lib.optionalString enablePythonTools ''
       patchShebangs $python/bin
       patchShebangs $python/share/clang/
+    ''
+    + ''
 
       mkdir -p $dev/bin
       cp bin/clang-tblgen $dev/bin
@@ -231,6 +249,7 @@ stdenv.mkDerivation (
         ++ lib.optional (!(targetPlatform.isx86_64 || targetPlatform.isAarch64)) "zerocallusedregs"
         ++ (finalAttrs.passthru.hardeningUnsupportedFlags or [ ]);
       tests.withoutOptionalFeatures = libclang.override {
+        enablePythonTools = false;
         enableClangToolsExtra = false;
       };
     };
