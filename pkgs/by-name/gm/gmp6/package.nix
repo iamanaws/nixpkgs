@@ -15,6 +15,7 @@
 
 let
   inherit (lib) optionals;
+  openbsdAmd64 = stdenv.hostPlatform.isOpenBSD && stdenv.hostPlatform.isx86_64;
 in
 
 let
@@ -45,6 +46,10 @@ let
     depsBuildBuild = [ buildPackages.stdenv.cc ];
     nativeBuildInputs = [ m4 ];
 
+    # OpenBSD enforces IBT. The ports patches cover the generic amd64
+    # routines, so keep the CPU-specific dispatch disabled there.
+    patches = lib.optional openbsdAmd64 ./openbsd-amd64-ibt.patch;
+
     configureFlags = [
       "--with-pic"
       # gcc-15 have c23 standard by default, where "void foo()" now means "void foo(void)".
@@ -59,7 +64,9 @@ let
       # See <https://hydra.nixos.org/build/2760931>, for instance.
       #
       # no darwin because gmp uses ASM that clang doesn't like
-      (lib.enableFeature (!stdenv.hostPlatform.isSunOS && stdenv.hostPlatform.isx86) "fat")
+      (lib.enableFeature (
+        !stdenv.hostPlatform.isSunOS && stdenv.hostPlatform.isx86 && !openbsdAmd64
+      ) "fat")
       # The config.guess in GMP tries to runtime-detect various
       # ARM optimization flags via /proc/cpuinfo (and is also
       # broken on multicore CPUs). Avoid this impurity.
