@@ -281,7 +281,8 @@ let
     extend = f: self.appendOverlays [ f ];
 
     # Fully static packages.
-    # Currently uses Musl on Linux (couldn’t get static glibc to work).
+    # Use musl on Linux (couldn’t get static glibc to work)
+    # except on Android, which uses Bionic.
     pkgsStatic = nixpkgsFun {
       overlays = [
         (
@@ -306,7 +307,18 @@ let
         gcc =
           lib.optionalAttrs (stdenv.hostPlatform.system == "powerpc64-linux") { abi = "elfv2"; }
           // stdenv.hostPlatform.gcc or { };
-      };
+      }
+      # Keep the Android target and toolchain, including the SDK and NDK versions.
+      // lib.optionalAttrs stdenv.hostPlatform.isAndroid (
+        removeAttrs stdenv.hostPlatform (
+          lib.systems.functionNames
+          ++ [
+            "isStatic"
+            "hasSharedLibraries"
+            "extensions"
+          ]
+        )
+      );
     };
   };
 

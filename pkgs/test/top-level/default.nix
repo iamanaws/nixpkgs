@@ -116,6 +116,16 @@ lib.recurseIntoAttrs {
     assert crossPkgs.stdenv.buildPlatform != crossPkgs.stdenv.hostPlatform;
     pkgs.emptyFile;
 
+  pkgsStaticPreservesAndroid =
+    let
+      static = pkgs.pkgsCross.aarch64-android-prebuilt.pkgsStatic;
+      expected = static.lib.systems.elaborate (
+        lib.systems.examples.aarch64-android-prebuilt // { isStatic = true; }
+      );
+    in
+    assert lib.systems.equals static.stdenv.hostPlatform expected;
+    pkgs.emptyFile;
+
   massRebuildVariantComposition =
     let
       variants = [
