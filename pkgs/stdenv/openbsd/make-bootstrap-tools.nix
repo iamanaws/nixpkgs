@@ -22,6 +22,10 @@
     ;
   inherit (pkgs.openbsd) libc;
   inherit (pkgs.llvmPackages) libcxx compiler-rt libunwind;
+  curl = pkgs.curlMinimal.override {
+    gssSupport = false;
+    scpSupport = false;
+  };
   clang = pkgs.llvmPackages.clang-unwrapped;
   bintools = pkgs.llvmPackages.bintools-unwrapped;
 }

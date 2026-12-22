@@ -535,6 +535,10 @@ stdenv.mkDerivation (
                 nativeCC = pkgsBuildBuild.targetPackages.stdenv.cc;
                 nativeBintools = nativeCC.bintools.bintools;
                 nativeToolchainFlags = [
+                  # The nested llvm-config runs on the build machine, but CMake
+                  # also sees the host zlib through the outer build's search paths.
+                  (lib.cmakeFeature "ZLIB_ROOT" "${lib.getLib pkgsBuildBuild.zlib}")
+                  (lib.cmakeFeature "ZLIB_INCLUDE_DIR" "${lib.getDev pkgsBuildBuild.zlib}/include")
                   (lib.cmakeFeature "CMAKE_C_COMPILER" "${nativeCC}/bin/${nativeCC.targetPrefix}cc")
                   (lib.cmakeFeature "CMAKE_CXX_COMPILER" "${nativeCC}/bin/${nativeCC.targetPrefix}c++")
                   (lib.cmakeFeature "CMAKE_AR" "${nativeBintools}/bin/${nativeBintools.targetPrefix}ar")
@@ -601,6 +605,7 @@ stdenv.mkDerivation (
         else
           ''
             cp NATIVE/bin/llvm-config $dev/bin/llvm-config-native
+            "$dev/bin/llvm-config-native" --version
           ''
       );
 

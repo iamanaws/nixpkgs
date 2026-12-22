@@ -1,5 +1,5 @@
-# First native stage. The compiler and tools run on OpenBSD, but were
-# built on Linux. Sources for this stage are fetched by the Linux builder.
+# Wrap the cross-built compiler for use on OpenBSD. Each stage supplies
+# the runtimes it has built so far.
 {
   lib,
   config,
@@ -8,7 +8,12 @@
 }:
 
 let
-  inherit (bootstrapTools) clang compiler-rt libunwind;
+  inherit (bootstrapTools)
+    clang
+    compiler-rt
+    libunwind
+    libcxx
+    ;
   genericStdenv = import ../generic { defaultConfig = config; };
   common = {
     buildPlatform = localSystem;
@@ -17,7 +22,11 @@ let
     shell = lib.getExe' bootstrapTools.bashNonInteractive "bash";
     initialPath = import ../generic/common-path.nix { pkgs = bootstrapTools; };
     extraNativeBuildInputs = [ bootstrapTools.patchelf ];
-    fetchurlBoot = throw "The first OpenBSD stage requires prefetched sources";
+    fetchurlBoot = import ../../build-support/fetchurl {
+      inherit lib stdenvNoCC;
+      inherit (bootstrapTools) curl;
+      inherit (config) hashedMirrors rewriteURL;
+    };
     preHook = ''
       export NIX_ENFORCE_PURITY=1
       export NIX_ENFORCE_NO_NATIVE=1
@@ -52,25 +61,30 @@ let
     // {
       inherit bintools;
       cc = clang;
-      inherit (bootstrapTools) libcxx;
+      inherit libcxx;
       isClang = true;
-      extraPackages = [
-        compiler-rt
-        libunwind
-      ];
+      extraPackages = [ compiler-rt ] ++ lib.optional (libunwind != null) libunwind;
 
       # Match clangUseLLVM without pulling in the Linux compiler wrapper.
       nixSupport.cc-cflags = [
         "-rtlib=compiler-rt"
         "-Wno-unused-command-line-argument"
         "-B${lib.getLib compiler-rt}/lib"
-        "--unwindlib=libunwind"
-        "-lunwind"
-      ];
+      ]
+      ++ lib.optional (libcxx == null) "-nostdlib++"
+      ++ (
+        if libunwind == null then
+          [ "--unwindlib=none" ]
+        else
+          [
+            "--unwindlib=libunwind"
+            "-lunwind"
+          ]
+      );
       nixSupport.cc-ldflags = [
         "-L${lib.getLib compiler-rt}/lib"
-        "-L${lib.getLib libunwind}/lib"
-      ];
+      ]
+      ++ lib.optional (libunwind != null) "-L${lib.getLib libunwind}/lib";
       extraBuildCommands = ''
         rsrc="$out/resource-root"
         mkdir "$rsrc"

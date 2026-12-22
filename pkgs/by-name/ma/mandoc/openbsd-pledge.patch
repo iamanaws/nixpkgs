@@ -1,0 +1,53 @@
+OpenBSD removed the tmppath promise. As in OpenBSD 8.0 usr.bin/mandoc,
+use unveil to restrict writes to the requested files and /tmp when
+mandoc creates a temporary output or tag file.
+
+--- a/main.c
++++ b/main.c
+@@ -167,7 +167,7 @@
+ 		return mandocdb(argc, argv);
+
+ #if HAVE_PLEDGE
+-	if (pledge("stdio rpath wpath cpath tmppath tty proc exec", NULL) == -1) {
++	if (pledge("stdio rpath wpath cpath tty proc exec unveil", NULL) == -1) {
+ 		mandoc_msg(MANDOCERR_PLEDGE, 0, 0, "%s", strerror(errno));
+ 		return mandoc_msg_getrc();
+ 	}
+@@ -391,13 +391,27 @@
+ 	}
+
+ #if HAVE_PLEDGE
++	if (outst.use_pager &&
++	    (unveil("/", "rx") == -1 ||
++	     ((conf.output.outfilename == NULL || conf.output.tagfilename == NULL) &&
++	      unveil("/tmp", "rwc") == -1) ||
++	     (conf.output.outfilename != NULL &&
++	      unveil(conf.output.outfilename, "wc") == -1) ||
++	     (conf.output.tagfilename != NULL &&
++	      unveil(conf.output.tagfilename, "wc") == -1) ||
++	     unveil(NULL, NULL) == -1)) {
++		mandoc_msg(MANDOCERR_PLEDGE, 0, 0,
++		    "unveil: %s", strerror(errno));
++		return mandoc_msg_getrc();
++	}
++
+ 	if (outst.use_pager == 0)
+ 		c = pledge("stdio rpath", NULL);
+ 	else if (conf.output.outfilename != NULL ||
+ 	    conf.output.tagfilename != NULL)
+ 		c = pledge("stdio rpath wpath cpath", NULL);
+ 	else
+-		c = pledge("stdio rpath tmppath tty proc exec", NULL);
++		c = pledge("stdio rpath wpath cpath tty proc exec", NULL);
+ 	if (c == -1) {
+ 		mandoc_msg(MANDOCERR_PLEDGE, 0, 0, "%s", strerror(errno));
+ 		return mandoc_msg_getrc();
+@@ -1351,7 +1365,7 @@
+ 		(void)setpgid(pager_pid, 0);
+ 		(void)tcsetpgrp(STDOUT_FILENO, pager_pid);
+ #if HAVE_PLEDGE
+-		if (pledge("stdio rpath tmppath tty proc", NULL) == -1) {
++		if (pledge("stdio rpath cpath tty proc", NULL) == -1) {
+ 			mandoc_msg(MANDOCERR_PLEDGE, 0, 0,
+ 			    "%s", strerror(errno));
+ 			exit(mandoc_msg_getrc());

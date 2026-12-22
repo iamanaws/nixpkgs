@@ -303,6 +303,9 @@ in
     let
       linuxTools = import ../stdenv/linux/make-bootstrap-tools-cross.nix { system = "x86_64-linux"; };
       freebsdTools = import ../stdenv/freebsd/make-bootstrap-tools-cross.nix { system = "x86_64-linux"; };
+      openbsdTools = import ../stdenv/openbsd/make-bootstrap-tools.nix {
+        pkgs = pkgsForCross systems.examples.x86_64-openbsd "x86_64-linux";
+      };
       cygwinTools = import ../stdenv/cygwin/make-bootstrap-tools-cross.nix { system = "x86_64-linux"; };
       linuxMeta = {
         maintainers = [ ];
@@ -338,11 +341,12 @@ in
       freebsd = mapAttrsRecursiveCond (as: !isDerivation as) (
         name: mkBootstrapToolsJob freebsdMeta
       ) freebsdTools;
+      openbsd.x86_64-openbsd = mapAttrs (_: mkBootstrapToolsJob { maintainers = [ ]; }) openbsdTools;
       cygwin = mapAttrsRecursiveCond (as: !isDerivation as) (
         name: mkBootstrapToolsJob cygwinMeta
       ) cygwinTools;
     in
-    linux // freebsd // cygwin;
+    linux // freebsd // openbsd // cygwin;
 
   # Cross-built nixStatic for platforms for enabled-but-unsupported platforms
   mips64el-nixCrossStatic = mapTestOnCross systems.examples.mips64el-linux-gnuabi64 nixCrossStatic;
