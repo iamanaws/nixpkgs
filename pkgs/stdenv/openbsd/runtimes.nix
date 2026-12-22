@@ -14,18 +14,20 @@ let
   # Filtering the BSD source trees only requires rsync on the build machine.
   # Keep those inputs out of the native bootstrap until rsync can be built.
   sourceTools = { inherit (buildPackages) runCommand rsync; };
+  # libxcrypt itself needs Perl.
+  bootstrapPerl =
+    perl5:
+    let
+      perl = perl5.override {
+        enableCrypt = false;
+        self = perl;
+      };
+    in
+    perl;
   overrides = final: prev: {
     inherit (bootstrapTools) bashNonInteractive coreutils;
     fetchurl = final.stdenv.fetchurlBoot;
-    # libxcrypt itself needs Perl.
-    perl =
-      let
-        perl = prev.perl5.override {
-          enableCrypt = false;
-          self = perl;
-        };
-      in
-      perl;
+    perl = bootstrapPerl prev.perl5;
     python3Minimal = prev.python3Minimal.overrideAttrs (old: {
       allowedReferences = old.allowedReferences ++ [ (lib.getLib bootstrapTools.libunwind) ];
       meta = old.meta // {
@@ -85,7 +87,7 @@ let
             stdenv = seed.override {
               inherit overrides;
               extraNativeBuildInputs = [
-                bootstrapTools.patchelf
+                tools.patchelf
                 ./fix-libtool.sh
               ];
             };
@@ -188,15 +190,32 @@ let
       libcxx
       ;
   };
+  inherit
+    (import ./toolchain.nix {
+      inherit pkgs mkPackages buildTools;
+      tools = bootstrapTools // libraries;
+      previous = native;
+    })
+    toolchain
+    compilerLibraries
+    ;
 in
 {
   runtimes = libraries // {
     inherit builtinsRt;
     stdenv = mkStdenv libraries;
   };
-  toolchain = import ./toolchain.nix {
-    inherit pkgs mkPackages buildTools;
-    tools = bootstrapTools // libraries;
+  inherit toolchain;
+  native = import ./native.nix {
+    inherit
+      pkgs
+      bootstrapTools
+      mkPackages
+      bootstrapPerl
+      builtinsRt
+      compilerLibraries
+      ;
+    tools = bootstrapTools // libraries // { inherit (toolchain) clang bintools; };
     previous = native;
   };
 }

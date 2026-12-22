@@ -179,18 +179,29 @@ let
   bintools = packages.bintools-unwrapped;
 in
 {
-  inherit
-    llvm
-    clang
-    lld
-    bintools
-    ;
-  stdenv = import ./bootstrap.nix {
-    inherit lib;
-    inherit (native) config;
-    localSystem = native.stdenv.hostPlatform;
-    bootstrapTools = tools // {
-      inherit clang bintools;
+  compilerLibraries = map lib.getLib (
+    with native;
+    [
+      libffi
+      libiconv
+      libxml2
+      zlib
+    ]
+  );
+  toolchain = {
+    inherit
+      llvm
+      clang
+      lld
+      bintools
+      ;
+    stdenv = import ./bootstrap.nix {
+      inherit lib;
+      inherit (native) config;
+      localSystem = native.stdenv.hostPlatform;
+      bootstrapTools = tools // {
+        inherit clang bintools;
+      };
     };
   };
 }

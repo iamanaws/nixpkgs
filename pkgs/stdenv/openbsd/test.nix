@@ -16,14 +16,25 @@ let
     inherit bootstrapTools;
   };
 
-  inherit (import ./runtimes.nix { inherit pkgs bootstrapTools; }) runtimes toolchain;
+  inherit (import ./runtimes.nix { inherit pkgs bootstrapTools; }) runtimes toolchain native;
 
   # Generate the setup hook on Linux, but run OpenBSD's env in the guest.
   versionCheckHook = buildPackages.versionCheckHook.override {
     inherit (bootstrapTools) coreutils;
   };
   hello = buildPackages.hello.override { inherit stdenv versionCheckHook; };
-  # Run the same programs before and after replacing the cross-built compiler.
+
+  # Give each fetcher a distinct output, independent of the Linux download.
+  fetchHello =
+    env: prefix:
+    env.fetchurlBoot {
+      name = "${prefix}-${hello.src.name}";
+      inherit (hello.src) urls;
+      hash = hello.src.outputHash;
+      derivationArgs.env.SSL_CERT_FILE = "${buildPackages.cacert}/etc/ssl/certs/ca-bundle.crt";
+    };
+
+  # Run the same programs as we replace the compiler, then the shell and tools.
   # Keep the executables so their closures can be inspected independently.
   runtimeChecks = {
     strictDeps = true;
@@ -85,20 +96,48 @@ let
 
 in
 {
-  inherit stdenv runtimes toolchain;
+  inherit
+    stdenv
+    runtimes
+    toolchain
+    native
+    ;
 
-  # A distinct name forces the OpenBSD fetcher to produce its own output.
-  fetch = stdenv.fetchurlBoot {
-    name = "openbsd-bootstrap-${hello.src.name}";
-    inherit (hello.src) urls;
-    hash = hello.src.outputHash;
-    derivationArgs.env.SSL_CERT_FILE = "${buildPackages.cacert}/etc/ssl/certs/ca-bundle.crt";
-  };
+  fetch = fetchHello stdenv "openbsd-bootstrap";
+  nativeFetch = fetchHello native.stdenv "openbsd-native";
 
   runtimeTest = runtimes.stdenv.mkDerivation (
     runtimeChecks
     // {
       name = "openbsd-native-runtimes";
+    }
+  );
+
+  nativeTest = native.stdenv.mkDerivation (
+    runtimeChecks
+    // {
+      name = "openbsd-native-stdenv";
+      nativeBuildInputs = [ native.perl ];
+      preBuild = ''
+        case ":$PATH:" in
+          *:/bin:*|*:/usr/bin:*|*:/usr/local/bin:*) echo "unexpected PATH: $PATH" >&2; exit 1 ;;
+        esac
+        test "$EUID" -ne 0
+        unset LD_LIBRARY_PATH
+        test "$BASH" = "${native.stdenv.shell}"
+        test "$(command -v env)" = "${native.coreutils}/bin/env"
+        test "$(command -v perl)" = "${native.perl}/bin/perl"
+        test "$(command -v "$CC")" = "${native.stdenv.cc}/bin/clang"
+        perl -MTime::HiRes -e 'print "native Perl\n"'
+        if cmp <(echo left) <(echo right); then
+          echo "cmp treated distinct pipes as the same input" >&2
+          exit 1
+        else
+          test "$?" -eq 1
+        fi
+        echo 'native tools' | gzip | gzip -d | grep -Fx 'native tools'
+        test "$(${native.hello}/bin/hello)" = 'Hello, world!'
+      '';
     }
   );
 
