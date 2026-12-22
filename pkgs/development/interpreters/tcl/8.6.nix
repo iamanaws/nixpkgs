@@ -47,9 +47,19 @@ callPackage ./generic.nix (
       ./8.6-windows-disable-tzdata.patch
     ];
 
-    extraPatch = lib.optionalString (stdenv.buildPlatform != stdenv.hostPlatform) ''
-      substituteInPlace unix/configure unix/configure.in \
-        --replace-fail '`uname -s`' '${stdenv.hostPlatform.uname.system}'
-    '';
+    extraPatch =
+      lib.optionalString stdenv.hostPlatform.isOpenBSD ''
+        # Patch the macros: autoreconf regenerates configure. LLD needs unversioned names.
+        substituteInPlace unix/tcl.m4 \
+          --replace-fail "SHARED_LIB_SUFFIX='\''${TCL_TRIM_DOTS}.so\''${SHLIB_VERSION}'" \
+            "SHARED_LIB_SUFFIX='\''${VERSION}.so'" \
+          --replace-fail 'TCL_LIB_VERSIONS_OK=nodots' 'TCL_LIB_VERSIONS_OK=ok' \
+          --replace-fail "UNSHARED_LIB_SUFFIX='\''${TCL_TRIM_DOTS}.a'" \
+            "UNSHARED_LIB_SUFFIX='\''${VERSION}.a'"
+      ''
+      + lib.optionalString (stdenv.buildPlatform != stdenv.hostPlatform) ''
+        substituteInPlace unix/configure unix/configure.in \
+          --replace-fail '`uname -s`' '${stdenv.hostPlatform.uname.system}'
+      '';
   }
 )

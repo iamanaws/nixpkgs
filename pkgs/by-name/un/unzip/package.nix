@@ -135,6 +135,10 @@ stdenv.mkDerivation (finalAttrs: {
   # gcc-15 uses c23 standard, which removed non-prototype function declarations.
   postPatch = ''
     sed -i '/localtime()/ d' unix/unxcfg.h
+  ''
+  + lib.optionalString stdenv.hostPlatform.isOpenBSD ''
+    # OpenBSD uses the BSD4_4 time code and no longer provides ftime(3).
+    substituteInPlace unix/unxcfg.h --replace-fail '#  include <sys/timeb.h>' ""
   '';
 
   nativeBuildInputs = [ bzip2 ];
@@ -157,7 +161,14 @@ stdenv.mkDerivation (finalAttrs: {
         "-lnatspec"
       ]
     );
+  }
+  // lib.optionalAttrs stdenv.hostPlatform.isOpenBSD {
+    # The configure probes rely on implicit function declarations.
+    NIX_CFLAGS_COMPILE = "-std=gnu89";
   };
+
+  doCheck = stdenv.hostPlatform.isOpenBSD;
+  checkTarget = lib.optionalDrvAttr stdenv.hostPlatform.isOpenBSD "check";
 
   buildFlags = [
     "generic"

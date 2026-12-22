@@ -46,6 +46,7 @@ stdenv.mkDerivation (finalAttrs: {
       stdenv.hostPlatform.isStatic
       || stdenv.hostPlatform.isFreeBSD
       || stdenv.hostPlatform.isNetBSD
+      || stdenv.hostPlatform.isOpenBSD
       || stdenv.hostPlatform.isCygwin
       || stdenv.hostPlatform.isWindows
     ))

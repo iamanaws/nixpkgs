@@ -1,0 +1,24 @@
+On OpenBSD amd64, sockaddr_storage is 256 bytes and NI_MAXHOST is 256.
+These affect the layout of uv_udp_send_t and uv_getnameinfo_t.
+
+--- a/test/test-sizeof.c
++++ b/test/test-sizeof.c
+@@ -631,11 +631,16 @@
+ #  define SIZEOF_UV_SHUTDOWN_T          80
+ #  define SIZEOF_UV_WRITE_T            192
+ #  define SIZEOF_UV_CONNECT_T           96
+-#  define SIZEOF_UV_UDP_SEND_T         320
++#  if defined(__OpenBSD__)
++#   define SIZEOF_UV_UDP_SEND_T        448
++#   define SIZEOF_UV_GETNAMEINFO_T     672
++#  else
++#   define SIZEOF_UV_UDP_SEND_T        320
++#   define SIZEOF_UV_GETNAMEINFO_T    1320
++#  endif
+ #  define SIZEOF_UV_FS_T               440
+ #  define SIZEOF_UV_WORK_T             128
+ #  define SIZEOF_UV_GETADDRINFO_T      160
+-#  define SIZEOF_UV_GETNAMEINFO_T     1320
+ #  define SIZEOF_UV_RANDOM_T           144
+ #  define SIZEOF_UV_LIB_T               16
+ #  define SIZEOF_UV_BUF_T               16

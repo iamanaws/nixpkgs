@@ -53,7 +53,8 @@
   doInstallCheck ? !stdenv.hostPlatform.isDarwin, # extremely slow on darwin
   tests,
   testers,
-  rustSupport ? lib.meta.availableOn stdenv.hostPlatform rustc,
+  # OpenBSD is a Rust target, but rustup provides no native bootstrap binaries.
+  rustSupport ? !stdenv.buildPlatform.isOpenBSD && lib.meta.availableOn stdenv.hostPlatform rustc,
   cargo,
   rustc,
   nix-update-script,
@@ -622,6 +623,12 @@ stdenv.mkDerivation (finalAttrs: {
     disable_test t5324-split-commit-graph
     # known breakage vanished?
     disable_test t7815-grep-binary
+  ''
+  + lib.optionalString stdenv.hostPlatform.isOpenBSD ''
+    # OpenBSD's regexec matches the NUL byte in this binary grep test.
+    substituteInPlace t/t7815-grep-binary.sh \
+      --replace-fail "test_expect_failure !CYGWIN,!MACOS 'git grep .fi a'" \
+                     "test_expect_success !CYGWIN,!MACOS 'git grep .fi a'"
   '';
 
   stripDebugList = [

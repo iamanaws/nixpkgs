@@ -30,13 +30,6 @@ let
     perl = bootstrapPerl prev.perl5;
     python3Minimal = prev.python3Minimal.overrideAttrs (old: {
       allowedReferences = old.allowedReferences ++ [ (lib.getLib bootstrapTools.libunwind) ];
-      meta = old.meta // {
-        platforms = old.meta.platforms ++ [ "x86_64-openbsd" ];
-      };
-    });
-    # CMake's bundled libarchive needs iconv.
-    cmakeMinimal = prev.cmakeMinimal.overrideAttrs (old: {
-      buildInputs = old.buildInputs ++ [ final.libiconv ];
     });
     openbsd = prev.openbsd.overrideScope (
       _: old: {
@@ -65,7 +58,7 @@ let
 
   mkPackages =
     tools: overrides:
-    import ../../.. {
+    import ../../top-level {
       localSystem = pkgs.stdenv.hostPlatform.system;
       config.configurePlatformsByDefault = true;
       stdenvStages =

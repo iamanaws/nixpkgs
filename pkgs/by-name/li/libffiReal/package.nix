@@ -30,7 +30,10 @@ stdenv.mkDerivation (finalAttrs: {
     # Threading tests need to be linked against pthread
     # See: https://github.com/libffi/libffi/pull/944
     ./freebsd-tsan-pthread.patch
-  ];
+  ]
+  ++ lib.optional (
+    stdenv.hostPlatform.isOpenBSD && stdenv.buildPlatform == stdenv.hostPlatform
+  ) ./libffi-openbsd-closures.patch;
 
   strictDeps = true;
   outputs = [

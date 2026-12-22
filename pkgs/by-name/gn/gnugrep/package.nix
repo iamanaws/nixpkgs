@@ -29,7 +29,11 @@ stdenv.mkDerivation (finalAttrs: {
     # https://lists.gnu.org/archive/html/bug-gnulib/2025-07/msg00021.html
     # Multiple upstream commits squashed with adjustments, see header
     ./gnulib-float-h-tests-port-to-C23-PowerPC-GCC.patch
-  ];
+  ]
+  # Use the same Unicode case mapping for regex and DFA in native OpenBSD builds.
+  ++ lib.optional (
+    stdenv.hostPlatform.isOpenBSD && stdenv.buildPlatform == stdenv.hostPlatform
+  ) ./gnulib-openbsd-case-mapping.patch;
 
   # Some gnulib tests fail
   # - on Musl: https://github.com/NixOS/nixpkgs/pull/228714

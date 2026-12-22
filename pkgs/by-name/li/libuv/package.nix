@@ -39,6 +39,8 @@ stdenv.mkDerivation (finalAttrs: {
     "dev"
   ];
 
+  patches = lib.optional stdenv.hostPlatform.isOpenBSD ./openbsd-sizeof.patch;
+
   postPatch =
     let
       toDisable = [

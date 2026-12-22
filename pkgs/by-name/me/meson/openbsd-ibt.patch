@@ -1,0 +1,23 @@
+The generated LLVM IR and assembly tests call a shared library through
+the PLT. On OpenBSD amd64 both functions need IBT landing pads. Use
+the same LLVM module flag as Clang and emit endbr64 in assembly.
+
+--- "a/test cases/common/126 generated llvm ir/square.ll.in"
++++ "b/test cases/common/126 generated llvm ir/square.ll.in"
+@@ -2,3 +2,6 @@
+   %1 = mul i32 %a, %a
+   ret i32 %1
+ }
++
++!llvm.module.flags = !{!0}
++!0 = !{i32 8, !"cf-protection-branch", i32 1}
+--- "a/test cases/common/127 generated assembly/square-x86_64.S.in"
++++ "b/test cases/common/127 generated assembly/square-x86_64.S.in"
+@@ -30,6 +30,7 @@
+ 	retq
+ # else /* sysvabi */
+ SYMBOL_NAME(square_unsigned):
++	endbr64
+ 	imull	%edi, %edi
+ 	movl	%edi, %eax
+ 	retq

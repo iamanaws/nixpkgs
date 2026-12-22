@@ -67,7 +67,9 @@ python3.pkgs.buildPythonApplication (finalAttrs: {
 
     # This edge case is explicitly part of meson but is wrong for nix
     ./007-freebsd-pkgconfig-path.patch
-  ];
+  ]
+  ++ lib.optional stdenv.hostPlatform.isOpenBSD ./openbsd-cpu.patch
+  ++ lib.optional (stdenv.hostPlatform.isOpenBSD && stdenv.hostPlatform.isx86_64) ./openbsd-ibt.patch;
 
   postPatch =
     if python3.isPyPy then
@@ -111,7 +113,17 @@ python3.pkgs.buildPythonApplication (finalAttrs: {
   ]
   ++ lib.optionals (stdenv.cc.isClang && !stdenv.hostPlatform.isDarwin) [
     # https://github.com/mesonbuild/meson/blob/bd3f1b2e0e70ef16dfa4f441686003212440a09b/test%20cases/common/184%20openmp/meson.build
-    llvmPackages.openmp
+    # Use the matching native tools for the OpenMP test. Rebuilding the
+    # compiler here would pull the entire LLVM distribution into Meson.
+    (
+      if stdenv.hostPlatform.isOpenBSD && stdenv.cc.cc.version == llvmPackages.openmp.version then
+        llvmPackages.openmp.override {
+          clang-unwrapped = stdenv.cc.cc;
+          llvm = stdenv.cc.cc.libllvm;
+        }
+      else
+        llvmPackages.openmp
+    )
     # https://github.com/mesonbuild/meson/blob/1670fca36fcb1a4fe4780e96731e954515501a35/test%20cases/frameworks/29%20blocks/meson.build
     libblocksruntime
   ];

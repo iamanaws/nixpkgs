@@ -9,6 +9,7 @@
   curlMinimal,
   expat,
   iconv,
+  libiconv,
   libarchive,
   libuv,
   ncurses,
@@ -130,7 +131,9 @@ stdenv.mkDerivation (finalAttrs: {
   ++ lib.optionals stdenv.hostPlatform.isDarwin [
     iconv
     iconv.dev
-  ];
+  ]
+  # CMake's bundled libarchive uses iconv.
+  ++ lib.optional (stdenv.hostPlatform.isOpenBSD && !useSharedLibraries) libiconv;
 
   strictDeps = true;
 

@@ -40,6 +40,8 @@ let
 
   stagesFreeBSD = import ./freebsd bootArgs;
 
+  stagesOpenBSD = import ./openbsd bootArgs;
+
   # On Linux systems, the standard build environment consists of Nix-built
   # instances glibc and the `standard' Unix tools, i.e., the Posix utilities,
   # the GNU C compiler, and so on.
@@ -56,6 +58,7 @@ let
       {
         x86_64-solaris = stagesNix;
         x86_64-freebsd = stagesFreeBSD;
+        x86_64-openbsd = stagesOpenBSD;
       }
       .${localSystem.system} or stagesNative;
 

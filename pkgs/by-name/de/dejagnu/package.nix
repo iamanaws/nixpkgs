@@ -36,6 +36,12 @@ stdenv.mkDerivation (finalAttrs: {
   '';
   configureScript = "../configure";
 
+  postConfigure = lib.optionalDrvAttr stdenv.buildPlatform.isOpenBSD ''
+    # The native environment has uname, but no base-system arch command.
+    substituteInPlace ../config.guess \
+      --replace-fail "arch | sed 's/OpenBSD.//'" 'uname -m'
+  '';
+
   doCheck = !stdenv.hostPlatform.isDarwin;
 
   # Note: The test-suite *requires* /dev/pts among the `build-chroot-dirs' of

@@ -21,7 +21,11 @@ stdenv.mkDerivation (finalAttrs: {
 
   hardeningDisable = [ "strictflexarrays3" ];
 
-  configureFlags = [ (lib.enableFeature true "libgdbm-compat") ];
+  configureFlags = [
+    (lib.enableFeature true "libgdbm-compat")
+  ]
+  # OpenBSD's timer_settime is a stub. Use GDBM's setitimer fallback for lock timeouts.
+  ++ lib.optional stdenv.hostPlatform.isOpenBSD "ac_cv_func_timer_settime=no";
 
   outputs = [
     "out"

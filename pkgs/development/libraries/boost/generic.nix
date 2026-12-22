@@ -180,6 +180,9 @@ stdenv.mkDerivation {
         sha256 = "sha256-O1dH8H1kPZvj4ol47TvlW7+MIejy7uggcIOnZ2t8/UI=";
       })
     ]
+    ++ lib.optional (
+      stdenv.hostPlatform.isOpenBSD && stdenv.hostPlatform.isx86_64 && lib.versionAtLeast version "1.89"
+    ) ./context-openbsd-ibt.patch
     # Fix musl builds.
     ++ lib.optional (version == "1.93.0") (fetchpatch {
       url = "https://github.com/boostorg/serialization/commit/3e4f164ed226215bf2772a4f04a621a516d7978c.patch";

@@ -18,47 +18,6 @@ let
         autoreconfHook
         ;
       fetchurl = final.stdenv.fetchurlBoot;
-      ncurses = prev.ncurses.overrideAttrs (old: {
-        # Match the versioned --host so configure recognizes a native build.
-        configurePlatforms = [ ];
-        configureFlags = old.configureFlags ++ [
-          "--build=${final.stdenv.buildPlatform.config}${final.stdenv.cc.libc.version}"
-        ];
-      });
-      libffi = prev.libffi.overrideAttrs (old: {
-        patches = (old.patches or [ ]) ++ [ ./libffi-openbsd-closures.patch ];
-      });
-      # Expect's package scope uses tcl-8_6 directly, bypassing the tcl alias.
-      tcl-8_6 = prev.tcl-8_6.overrideAttrs (old: {
-        postPatch = (old.postPatch or "") + ''
-          # Patch the macros: autoreconf regenerates configure. LLD needs unversioned names.
-          substituteInPlace unix/tcl.m4 \
-            --replace-fail "SHARED_LIB_SUFFIX='\''${TCL_TRIM_DOTS}.so\''${SHLIB_VERSION}'" \
-              "SHARED_LIB_SUFFIX='\''${VERSION}.so'" \
-            --replace-fail 'TCL_LIB_VERSIONS_OK=nodots' 'TCL_LIB_VERSIONS_OK=ok' \
-            --replace-fail "UNSHARED_LIB_SUFFIX='\''${TCL_TRIM_DOTS}.a'" \
-              "UNSHARED_LIB_SUFFIX='\''${VERSION}.a'"
-        '';
-      });
-      expect = prev.expect.overrideAttrs (old: {
-        postPatch = (old.postPatch or "") + ''
-          # OpenBSD declares ioctl in sys/ioctl.h and openpty in util.h.
-          substituteInPlace exp_win.c \
-            --replace-fail 'defined(__APPLE__) ||' 'defined(__APPLE__) || defined(__OpenBSD__) ||'
-          substituteInPlace pty_termios.c \
-            --replace-fail '#if defined(__APPLE__)' '#if defined(__APPLE__) || defined(__OpenBSD__)'
-          # As with Tcl, LLD needs an unversioned name for -lexpect.
-          substituteInPlace tclconfig/tcl.m4 \
-            --replace-fail '.so.''${SHLIB_VERSION}' '.so'
-        '';
-      });
-      dejagnu = prev.dejagnu.overrideAttrs (old: {
-        postConfigure = (old.postConfigure or "") + ''
-          # The native environment has uname, but no base-system arch command.
-          substituteInPlace ../config.guess \
-            --replace-fail "arch | sed 's/OpenBSD.//'" 'uname -m'
-        '';
-      });
 
       # LLVM's lit runner needs psutil. Build wheels and ctypes with the same
       # interpreter, without pulling in the full Python package set.
@@ -102,9 +61,6 @@ let
                   final.libffi
                   tools.libunwind
                 ];
-                meta = old.meta // {
-                  platforms = old.meta.platforms ++ [ "x86_64-openbsd" ];
-                };
               });
         in
         python;

@@ -49,7 +49,7 @@ stdenv.mkDerivation (finalAttrs: {
   # see other isOpenBSD clause below
   configurePlatforms =
     if stdenv.hostPlatform.isOpenBSD then
-      [ "build" ]
+      lib.optional (stdenv.buildPlatform != stdenv.hostPlatform) "build"
     else
       [
         "build"
@@ -124,7 +124,12 @@ stdenv.mkDerivation (finalAttrs: {
   #
   ++ [
     "cf_cv_type_of_bool=bool"
-  ];
+  ]
+  # A versioned --host with an unversioned --build puts native builds
+  # in cross mode and prevents ncurses from using the tic it just built.
+  ++ lib.optional (
+    stdenv.hostPlatform.isOpenBSD && stdenv.buildPlatform == stdenv.hostPlatform
+  ) "--build=${stdenv.buildPlatform.config}${stdenv.cc.libc.version}";
 
   # Only the C compiler, and explicitly not C++ compiler needs this flag on solaris:
   env = lib.optionalAttrs stdenv.hostPlatform.isSunOS {

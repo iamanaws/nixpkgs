@@ -49,7 +49,8 @@ stdenv.mkDerivation (finalAttrs: {
     # vendored: https://github.com/krb5/krb5/commit/76d5e90c8a686235b27c6b3934f8295a9c619e5e
     ./add-libkrb5support-to-gssrpc-library-dependencies.patch
   ]
-  ++ lib.optionals stdenv.hostPlatform.isFreeBSD [
+  ++ lib.optional stdenv.hostPlatform.isOpenBSD ./openbsd-shared.patch
+  ++ lib.optionals (stdenv.hostPlatform.isFreeBSD || stdenv.hostPlatform.isOpenBSD) [
     (fetchpatch {
       name = "fix-missing-ENODATA.patch";
       url = "https://cgit.freebsd.org/ports/plain/security/krb5-122/files/patch-lib_krad_packet.c?id=0501f716c4aff7880fde56e42d641ef504593b7d";

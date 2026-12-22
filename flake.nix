@@ -227,7 +227,15 @@
           # good error message for the 26.11 deprecation of the platform,
           # while excluding it from `lib.systems.flakeExposed` so that we
           # don’t break `nix flake check` for downstream users.
-          forAllSystems' = lib.genAttrs (lib.systems.flakeExposed ++ [ "x86_64-darwin" ]);
+          # Expose native OpenBSD packages before enabling the development
+          # shells, formatter and checks on this platform.
+          forAllSystems' = lib.genAttrs (
+            lib.systems.flakeExposed
+            ++ [
+              "x86_64-darwin"
+              "x86_64-openbsd"
+            ]
+          );
         in
         forAllSystems' (
           system:

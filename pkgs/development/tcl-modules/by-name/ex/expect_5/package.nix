@@ -43,6 +43,16 @@ tcl.mkTclDerivation (finalAttrs: {
 
   postPatch = ''
     sed -i "s,/bin/stty,$(type -p stty),g" configure.in
+  ''
+  + lib.optionalString stdenv.hostPlatform.isOpenBSD ''
+    # OpenBSD declares ioctl in sys/ioctl.h and openpty in util.h.
+    substituteInPlace exp_win.c \
+      --replace-fail 'defined(__APPLE__) ||' 'defined(__APPLE__) || defined(__OpenBSD__) ||'
+    substituteInPlace pty_termios.c \
+      --replace-fail '#if defined(__APPLE__)' '#if defined(__APPLE__) || defined(__OpenBSD__)'
+    # As with Tcl, LLD needs an unversioned name for -lexpect.
+    substituteInPlace tclconfig/tcl.m4 \
+      --replace-fail '.so.''${SHLIB_VERSION}' '.so'
   '';
 
   nativeBuildInputs = [

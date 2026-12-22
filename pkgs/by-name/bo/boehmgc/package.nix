@@ -67,10 +67,12 @@ stdenv.mkDerivation (finalAttrs: {
       "CFLAGS_EXTRA=${lib.concatMapStringsSep " " defineFlag cflagsExtra}"
     ];
 
-  # OpenBSD patches lld (!!!!) to inject this symbol into every linker invocation.
-  # We are obviously not doing that.
+  # OpenBSD's system linker provides this symbol even for an empty .data.
   postConfigure = lib.optionalString stdenv.hostPlatform.isOpenBSD ''
-    echo >$TMP/openbsd.ldscript "__data_start = ADDR(.data);"
+    # Libtool only creates libgc.so.M.N on OpenBSD. LLD needs libgc.so
+    # when it relinks libgccpp with -lgc at install time.
+    sed -i '/^library_names_spec=/a library_names_spec="$library_names_spec \\$libname\\$shared_ext"' libtool
+    echo >$TMP/openbsd.ldscript "SECTIONS { .data : { __data_start = .; *(.data .data.*) } } INSERT BEFORE .bss;"
     export NIX_LDFLAGS="$NIX_LDFLAGS -T $TMP/openbsd.ldscript"
   '';
 

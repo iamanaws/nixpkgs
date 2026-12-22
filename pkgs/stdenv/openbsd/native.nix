@@ -49,10 +49,6 @@ let
       xz = prev.xz.overrideAttrs (old: {
         nativeCheckInputs = (old.nativeCheckInputs or [ ]) ++ [ final.diffutils ];
       });
-      gnugrep = prev.gnugrep.overrideAttrs (old: {
-        # Keep the regex and DFA case mappings consistent on OpenBSD.
-        patches = old.patches ++ [ ./gnulib-openbsd-case-mapping.patch ];
-      });
       gnutar = prev.gnutar.overrideAttrs (old: {
         patches = old.patches ++ [ ./gnutar-openbsd-fseeko.patch ];
       });
