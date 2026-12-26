@@ -173,7 +173,11 @@ let
       inherit libc compiler-rt libunwind;
       libcxx = null;
     };
-    devExtraCmakeFlags = [ target ];
+    devExtraCmakeFlags = [
+      target
+      # Avoid path-length-dependent padding when CMake removes the build RPATH.
+      "-DCMAKE_BUILD_RPATH_USE_ORIGIN=ON"
+    ];
   };
   libraries = {
     inherit

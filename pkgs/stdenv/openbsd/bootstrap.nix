@@ -30,6 +30,12 @@ let
     preHook = ''
       export NIX_ENFORCE_PURITY=1
       export NIX_ENFORCE_NO_NATIVE=1
+
+      # Map the per-build directory in __FILE__ and debug information.
+      # Append after setup.sh exports the derivation's structured env.
+      if [[ -n "''${NIX_BUILD_TOP:-}" ]]; then
+        preHooks+=('export NIX_CFLAGS_COMPILE+=" -ffile-prefix-map=$NIX_BUILD_TOP=/build"')
+      fi
     '';
   };
 

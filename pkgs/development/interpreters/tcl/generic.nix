@@ -186,6 +186,11 @@ stdenv.mkDerivation (finalAttrs: {
     ''
     + lib.optionalString (!stdenv.hostPlatform.isStatic) ''
       ln -s $out/lib/libtcl${infix}${linkExtension} $out/lib/libtcl${linkExtension}
+    ''
+    + lib.optionalString stdenv.buildPlatform.isOpenBSD ''
+      # Tcl and its bundled extensions record the temporary source and build
+      # directories alongside the installed paths in their configuration scripts.
+      substituteInPlace "$out"/lib/{,*/}*Config.sh --replace-quiet "''${NIX_BUILD_TOP:?}/" /build/
     '';
 
   __structuredAttrs = true;

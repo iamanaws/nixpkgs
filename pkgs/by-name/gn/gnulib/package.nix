@@ -5,11 +5,18 @@
   perl,
 }:
 
+let
+  # gnulib is a transitive input of the OpenBSD bootstrap. Fetching its
+  # snapshot with the default Git would pull in a prebuilt Rust compiler.
+  fetchGnulib = fetchgit.override (args: {
+    git = args.git.override { rustSupport = false; };
+  });
+in
 stdenv.mkDerivation {
   pname = "gnulib";
   version = "20241001";
 
-  src = fetchgit {
+  src = fetchGnulib {
     url = "https://git.savannah.gnu.org/git/gnulib.git";
     rev = "0a01f6737dc5666c730bdfe6a038da53a4156cc2";
     hash = "sha256-kbmXnXXoaTPGwjUJvnHWCQFS2KGQ9fsjIyloNmkKdc4=";

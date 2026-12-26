@@ -98,6 +98,8 @@ let
             devExtraCmakeFlags = [
               "-DLLVM_TARGETS_TO_BUILD=X86"
               "-DLLVM_PARALLEL_LINK_JOBS=1"
+              # An absolute build RPATH affects the build ID even after installation.
+              "-DCMAKE_BUILD_RPATH_USE_ORIGIN=ON"
             ];
           }
         )).overrideAttrs
@@ -107,6 +109,12 @@ let
               ./llvm-openbsd-orc-ibt.patch
               ./llvm-openbsd-wait-timeout.patch
             ];
+            # llvm-config needs the real source and object roots during check-all.
+            # Let ninja install rebuild it with stable paths after the tests.
+            preInstall = (old.preInstall or "") + ''
+              substituteInPlace tools/llvm-config/BuildVariables.inc \
+                --replace-fail "''${NIX_BUILD_TOP:?}/" /build/
+            '';
           });
       libclang = prev.libclang.override (
         source (cross.libclang.override { enableClangToolsExtra = false; })
@@ -122,6 +130,7 @@ let
           devExtraCmakeFlags = [
             "-DLLVM_PARALLEL_LINK_JOBS=1"
             "-DCLANG_DEFAULT_LINKER=lld"
+            "-DCMAKE_BUILD_RPATH_USE_ORIGIN=ON"
           ];
         }
       );
