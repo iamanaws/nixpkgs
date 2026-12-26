@@ -26,7 +26,7 @@ python3Packages.buildPythonApplication (finalAttrs: {
       --replace-fail /bin/bash ${lib.getExe bash}
   '';
 
-  build-system = with python3Packages; [ flit-core ];
+  build-system = with python3Packages; [ flit-core_3 ];
 
   dependencies = with python3Packages; [
     click
